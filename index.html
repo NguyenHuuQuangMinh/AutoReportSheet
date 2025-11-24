@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Đồng Bộ Báo Cáo 24/7</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+    <style>
+        body {
+            background-color: #f8f9fa;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 2rem 0;
+            margin-bottom: 2rem;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .stat-card {
+            border-radius: 10px;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            transition: transform 0.2s;
+        }
+        .stat-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+        }
+        .stat-number {
+            font-size: 2.5rem;
+            font-weight: bold;
+            margin: 0;
+        }
+        .stat-label {
+            color: #6c757d;
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .status-badge {
+            font-size: 1rem;
+            padding: 0.5rem 1rem;
+            border-radius: 20px;
+        }
+        .history-item {
+            background: white;
+            border-left: 4px solid #dee2e6;
+            padding: 1rem;
+            margin-bottom: 0.5rem;
+            border-radius: 4px;
+            transition: all 0.2s;
+        }
+        .history-item:hover {
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .history-item.success {
+            border-left-color: #28a745;
+        }
+        .history-item.failed {
+            border-left-color: #dc3545;
+        }
+        .spinner-border-sm {
+            width: 1rem;
+            height: 1rem;
+        }
+        .pulse {
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="container">
+            <h1 class="mb-2"><i class="bi bi-cloud-arrow-up"></i> Đồng Bộ Báo Cáo 24/7</h1>
+            <p class="mb-0">Tự động tải báo cáo và cập nhật Google Sheets mỗi 5 phút</p>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="row mb-4">
+            <div class="col-md-3">
+                <div class="stat-card bg-white">
+                    <div class="stat-label">Tổng số lần chạy</div>
+                    <p class="stat-number text-primary" id="total-runs">0</p>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stat-card bg-white">
+                    <div class="stat-label">Thành công</div>
+                    <p class="stat-number text-success" id="success-runs">0</p>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stat-card bg-white">
+                    <div class="stat-label">Thất bại</div>
+                    <p class="stat-number text-danger" id="failed-runs">0</p>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stat-card bg-white">
+                    <div class="stat-label">Tỷ lệ thành công</div>
+                    <p class="stat-number text-info" id="success-rate">0%</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="row mb-4">
+            <div class="col-md-8">
+                <div class="card">
+                    <div class="card-body">
+                        <h5 class="card-title"><i class="bi bi-info-circle"></i> Trạng thái hiện tại</h5>
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <div>
+                                <strong>Trạng thái:</strong>
+                                <span id="status-badge" class="status-badge badge bg-secondary ms-2">Đang tải...</span>
+                            </div>
+                            <div id="running-indicator" style="display: none;">
+                                <span class="spinner-border spinner-border-sm text-primary me-2"></span>
+                                <span class="text-primary">Đang chạy...</span>
+                            </div>
+                        </div>
+                        <div class="mb-2">
+                            <strong>Lần chạy gần nhất:</strong>
+                            <span id="last-run" class="text-muted">Chưa có</span>
+                        </div>
+                        <div class="mb-3">
+                            <strong>Lần chạy tiếp theo:</strong>
+                            <span id="next-run" class="text-muted">Đang tính...</span>
+                        </div>
+                        <button class="btn btn-primary" id="manual-trigger">
+                            <i class="bi bi-play-circle"></i> Chạy ngay lập tức
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card">
+                    <div class="card-body">
+                        <h5 class="card-title"><i class="bi bi-gear"></i> Cấu hình</h5>
+                        <div class="mb-3">
+                            <strong>Tần suất:</strong>
+                            <span class="badge bg-info">Mỗi 5 phút</span>
+                        </div>
+                        <div class="mb-3">
+                            <strong>Google Sheet:</strong><br>
+                            <a id="sheetLink" href="#" target="_blank" class="btn btn-sm btn-outline-success mt-2" style="display:none;">
+                                <i class="bi bi-box-arrow-up-right"></i> Mở Sheet
+                            </a>
+                            <small id="sheetIdDisplay" class="text-muted d-block">Đang tải...</small>
+                        </div>
+                        <div>
+                            <strong>Scheduler:</strong>
+                            <span id="scheduler-status" class="badge bg-success">Đang chạy</span>
+                        </div>
+                        <button class="btn btn-sm btn-outline-primary mt-3 w-100" data-bs-toggle="modal" data-bs-target="#configModal">
+                            <i class="bi bi-pencil"></i> Chỉnh sửa cấu hình
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-body">
+                <h5 class="card-title"><i class="bi bi-clock-history"></i> Lịch sử đồng bộ (20 lần gần nhất)</h5>
+                <div id="history-container">
+                    <p class="text-muted text-center py-3">Chưa có lịch sử</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal chỉnh sửa cấu hình -->
+    <div class="modal fade" id="configModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Chỉnh sửa cấu hình</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="configForm">
+                        <div class="mb-3">
+                            <label for="reportUrl" class="form-label">REPORT_URL</label>
+                            <input type="url" class="form-control" id="reportUrl" placeholder="http://..." required>
+                            <small class="text-muted">Đường link file Excel từ server</small>
+                        </div>
+                        <div class="mb-3">
+                            <label for="sheetId" class="form-label">Google Sheet ID</label>
+                            <input type="text" class="form-control" id="sheetId" placeholder="1aB2cD3eF..." required>
+                            <small class="text-muted">ID của Google Sheet cần cập nhật</small>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+                    <button type="button" class="btn btn-primary" id="saveConfigBtn">Lưu và khởi động lại</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        function formatDateTime(isoString) {
+            if (!isoString) return 'Chưa có';
+            const date = new Date(isoString);
+            return date.toLocaleString('vi-VN', {
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                timeZone: 'Asia/Bangkok'
+            });
+        }
+
+        function loadConfig() {
+            fetch('/api/config')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        document.getElementById('reportUrl').value = data.report_url || '';
+                        document.getElementById('sheetId').value = data.google_sheet_id || '';
+                        document.getElementById('sheetIdDisplay').textContent = data.google_sheet_id ? data.google_sheet_id.substring(0, 30) + '...' : 'Chưa cấu hình';
+                        if (data.google_sheet_id) {
+                            document.getElementById('sheetLink').href = `https://docs.google.com/spreadsheets/d/${data.google_sheet_id}`;
+                            document.getElementById('sheetLink').style.display = 'inline-block';
+                        }
+                    }
+                })
+                .catch(error => console.error('Error loading config:', error));
+        }
+
+        function updateStatus() {
+            fetch('/api/status')
+                .then(response => response.json())
+                .then(data => {
+                    const status = data.current_status;
+                    
+                    document.getElementById('total-runs').textContent = status.total_runs;
+                    document.getElementById('success-runs').textContent = status.successful_runs;
+                    document.getElementById('failed-runs').textContent = status.failed_runs;
+                    
+                    const rate = status.total_runs > 0 
+                        ? Math.round((status.successful_runs / status.total_runs) * 100)
+                        : 0;
+                    document.getElementById('success-rate').textContent = rate + '%';
+                    
+                    document.getElementById('last-run').textContent = formatDateTime(status.last_run);
+                    document.getElementById('next-run').textContent = formatDateTime(data.next_run);
+                    
+                    const statusBadge = document.getElementById('status-badge');
+                    const runningIndicator = document.getElementById('running-indicator');
+                    
+                    if (status.is_running) {
+                        statusBadge.className = 'status-badge badge bg-warning';
+                        statusBadge.innerHTML = '<i class="bi bi-hourglass-split"></i> Đang chạy';
+                        runningIndicator.style.display = 'block';
+                    } else {
+                        statusBadge.className = 'status-badge badge bg-success';
+                        statusBadge.innerHTML = '<i class="bi bi-check-circle"></i> Sẵn sàng';
+                        runningIndicator.style.display = 'none';
+                    }
+                    
+                    const schedulerStatus = document.getElementById('scheduler-status');
+                    if (data.scheduler_running) {
+                        schedulerStatus.className = 'badge bg-success pulse';
+                        schedulerStatus.textContent = 'Đang chạy';
+                    } else {
+                        schedulerStatus.className = 'badge bg-danger';
+                        schedulerStatus.textContent = 'Dừng';
+                    }
+                })
+                .catch(error => console.error('Error fetching status:', error));
+        }
+
+        function updateHistory() {
+            fetch('/api/history')
+                .then(response => response.json())
+                .then(data => {
+                    const container = document.getElementById('history-container');
+                    
+                    if (data.history.length === 0) {
+                        container.innerHTML = '<p class="text-muted text-center py-3">Chưa có lịch sử</p>';
+                        return;
+                    }
+                    
+                    container.innerHTML = data.history.map(item => {
+                        const statusClass = item.success ? 'success' : 'failed';
+                        const icon = item.success 
+                            ? '<i class="bi bi-check-circle-fill text-success"></i>'
+                            : '<i class="bi bi-x-circle-fill text-danger"></i>';
+                        
+                        return `
+                            <div class="history-item ${statusClass}">
+                                <div class="d-flex justify-content-between align-items-start">
+                                    <div>
+                                        ${icon}
+                                        <strong class="ms-2">${formatDateTime(item.timestamp)}</strong>
+                                        <p class="mb-0 mt-1 text-muted">${item.message}</p>
+                                    </div>
+                                    <span class="badge bg-secondary">${item.duration.toFixed(2)}s</span>
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
+                })
+                .catch(error => console.error('Error fetching history:', error));
+        }
+
+        document.getElementById('manual-trigger').addEventListener('click', function() {
+            const button = this;
+            button.disabled = true;
+            button.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Đang chạy...';
+            
+            fetch('/api/trigger', { method: 'POST' })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        alert('Đồng bộ thành công!\n' + data.message);
+                    } else {
+                        alert('Đồng bộ thất bại!\n' + data.message);
+                    }
+                    updateStatus();
+                    updateHistory();
+                })
+                .catch(error => {
+                    alert('Lỗi: ' + error.message);
+                })
+                .finally(() => {
+                    button.disabled = false;
+                    button.innerHTML = '<i class="bi bi-play-circle"></i> Chạy ngay lập tức';
+                });
+        });
+
+        document.getElementById('saveConfigBtn').addEventListener('click', function() {
+            const reportUrl = document.getElementById('reportUrl').value.trim();
+            const sheetId = document.getElementById('sheetId').value.trim();
+            
+            if (!reportUrl || !sheetId) {
+                alert('Vui lòng nhập cả hai giá trị');
+                return;
+            }
+            
+            const button = this;
+            button.disabled = true;
+            button.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Đang lưu...';
+            
+            fetch('/api/config', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    report_url: reportUrl,
+                    google_sheet_id: sheetId
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    alert('Cấu hình đã được cập nhật thành công!\nScheduler đã khởi động lại.');
+                    const modal = bootstrap.Modal.getInstance(document.getElementById('configModal'));
+                    modal.hide();
+                    loadConfig();
+                    updateStatus();
+                    updateHistory();
+                } else {
+                    alert('Lỗi: ' + data.message);
+                }
+            })
+            .catch(error => {
+                alert('Lỗi: ' + error.message);
+            })
+            .finally(() => {
+                button.disabled = false;
+                button.innerHTML = 'Lưu và khởi động lại';
+            });
+        });
+
+        loadConfig();
+        updateStatus();
+        updateHistory();
+        
+        setInterval(() => {
+            updateStatus();
+            updateHistory();
+        }, 10000);
+    </script>
+</body>
+</html>
